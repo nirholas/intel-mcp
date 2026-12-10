@@ -16,7 +16,7 @@
 
 ---
 
-> `@three-ws/intel-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that gives AI assistants and trading agents the three.ws **market-intelligence** surface over stdio, in 7 read-only tools. Judge a coin by *who* is buying it, pull a wallet's realized reputation, read a signal feed's proven accuracy, rank KOL traders, and browse the copy-trade Smart Money directory. All data is live and no key is required.
+> A [Model Context Protocol](https://modelcontextprotocol.io) server that gives any AI assistant the three.ws **market-intelligence** surface over stdio. Judge a coin by *who* is buying it, pull a wallet's realized reputation, read a signal feed's proven accuracy, rank KOL traders, and browse the copy-trade Smart Money directory — all live, read-only, no key required.
 
 Every score, signal, and ranking comes straight from the public three.ws API. No API key, no signer, no payment — point `THREE_WS_BASE` at a deployment and go.
 
@@ -65,21 +65,18 @@ npx -y @modelcontextprotocol/inspector npx @three-ws/intel-mcp
 | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
 | `smart_money_coin`   | read-only | Score a coin by WHO is net-buying it — 0–100 smart-money score, reputable buyers, funder clusters, sybil flag. |
 | `wallet_intel`       | read-only | One wallet's realized reputation: score, win rate, behavioral labels, and its funder cluster.                  |
-| `wallet_linkage`     | read-only | Cross-check 2-10 Solana wallets for shared control: 0-100 same-controller score per pair, with evidence.       |
 | `signal_feed`        | read-only | A signal feed's proven accuracy (hit-rate, realized/follower ROI) and recent emissions with on-chain proof.    |
 | `kol_leaderboard`    | read-only | Rank tracked KOL traders by realized P&L over a 7d / 30d window.                                               |
 | `kol_trades`         | read-only | Recent KOL trades on a specific mint, across the tracked KOL set.                                              |
 | `copy_smart_wallets` | read-only | Browse the ranked copy-trade Smart Money directory — filter by chain, category, and sort.                      |
 
-All seven tools read live data: scores, feeds, and rankings move between calls, so none are idempotent.
+All six tools read live data: scores, feeds, and rankings move between calls, so none are idempotent.
 
 ### Input parameters
 
 **`smart_money_coin`** — `mint` (required), `network` (`mainnet` | `devnet`, default `mainnet`).
 
 **`wallet_intel`** — `wallet` (required), `network` (`mainnet` | `devnet`, default `mainnet`).
-
-**`wallet_linkage`**: `addresses` (required, array of 2-10 Solana addresses).
 
 **`signal_feed`** — `slug` (required), `network` (`mainnet` | `devnet`, default `mainnet`).
 
@@ -127,32 +124,9 @@ All seven tools read live data: scores, feeds, and rankings move between calls, 
 
 `computed: false` on a coin or wallet means the smart-money graph has no on-chain history for it yet — that's an honest "not enough data", not a failure.
 
-```jsonc
-// wallet_linkage
-> { "addresses": ["FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump", "11111111111111111111111111111111"] }
-{
-  "ok": true,
-  "addresses": ["FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump", "11111111111111111111111111111111"],
-  "pairs": [
-    {
-      "a": "FeMbDoX7R1Psc4GEcvJdsbNbZA3bfztcyDCatJVJpump",
-      "b": "11111111111111111111111111111111",
-      "score": 0,
-      "band": "none",
-      "topSignal": null,
-      "signals": [],
-      "evidence": []
-    }
-  ],
-  "complete": true
-}
-```
-
-`complete: false` on the response means at least one address's history walk hit its time or request budget before finishing: scores are still real signals, just possibly based on partial history.
-
 ## Requirements
 
-- **Node.js `^22.20.0` or `>=24.5.0`** (the `engines` range in `package.json`).
+- **Node.js >= 20.**
 - Network access to `https://three.ws` (or your own `THREE_WS_BASE`).
 
 ### Environment variables
@@ -161,29 +135,6 @@ All seven tools read live data: scores, feeds, and rankings move between calls, 
 | --------------------- | -------- | ------------------ |
 | `THREE_WS_BASE`       | no       | `https://three.ws` |
 | `THREE_WS_TIMEOUT_MS` | no       | `20000`            |
-
-## FAQ
-
-### How do I install intel-mcp in Claude Code, Claude Desktop or Cursor?
-In Claude Code run `claude mcp add intel -- npx -y @three-ws/intel-mcp`. In Claude Desktop or Cursor add an `intel` entry under `mcpServers` with `command: "npx"` and `args: ["-y", "@three-ws/intel-mcp"]`. It runs over stdio and needs no environment variables.
-
-### Does it need an API key, a wallet or a payment?
-No. All 7 tools are read-only calls to the public three.ws API, and the server sends no authorization header, holds no signer and makes no payment. The only settings are the optional `THREE_WS_BASE` and `THREE_WS_TIMEOUT_MS`.
-
-### What is the difference between smart_money_coin and wallet_intel?
-`smart_money_coin` takes a token mint and scores it from 0 to 100 by who is net-buying it, with the reputable buyers, funder clusters and a sybil flag. `wallet_intel` takes one wallet and returns its realized reputation: score, win rate, behavioral labels and funder cluster. Both read the same smart-money endpoint.
-
-### How do I check whether several wallets are controlled by the same person?
-Call `wallet_linkage` with 2 to 10 Solana addresses. Each pair gets a 0 to 100 same-controller score with a band and the on-chain evidence that triggered it, such as a shared fee payer or a shared first funder. If `complete` is `false`, at least one history walk hit its time or request budget, so the scores may rest on partial history.
-
-### What does `computed: false` mean?
-It means the smart-money graph has no on-chain history for that coin or wallet yet. It is an honest "not enough data" answer, not an error.
-
-### How is this different from copy-mcp?
-`intel-mcp` is read-only and keyless: it finds who is worth following through `copy_smart_wallets`. [`@three-ws/copy-mcp`](https://www.npmjs.com/package/@three-ws/copy-mcp) is account-scoped and needs `THREE_WS_API_KEY`: it manages the follows, guard rules and copy-intent inbox once you have picked a leader.
-
-### Why does a call return `upstream_error` or `timeout`?
-`upstream_error` means the three.ws API answered with an HTTP error, and the `status` field carries the code. `timeout` means no answer arrived within `THREE_WS_TIMEOUT_MS` (default 20000 ms), so retry or raise it. A `network_error` means the request never reached `THREE_WS_BASE`, so check connectivity.
 
 ## Links
 
@@ -200,3 +151,42 @@ It means the smart-money graph has no on-chain history for that coin or wallet y
     <a href="https://three.ws">Website</a> · <a href="https://three.ws/changelog">Changelog</a> · <a href="https://github.com/nirholas/three.ws">GitHub</a>
   </sub>
 </p>
+
+<!-- three.ws:growth -->
+## Support the project
+
+If intel-mcp saves you time, **[star it on GitHub](https://github.com/nirholas/intel-mcp)**. Stars are how other developers and AI agents find the repositories worth trusting, and they cost you one click.
+
+Know someone who would use it? [Post on X](https://twitter.com/intent/tweet?text=intel-mcp%3A%20three.ws%20market%20intelligence%20from%20any%20AI%20agent%3A%20smart-money%20scoring%2C%20wallet%20intel%2C%20signal%20feeds&url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fintel-mcp) · [Share on Bluesky](https://bsky.app/intent/compose?text=intel-mcp%3A%20three.ws%20market%20intelligence%20from%20any%20AI%20agent%3A%20smart-money%20scoring%2C%20wallet%20intel%2C%20signal%20feeds%20https%3A%2F%2Fgithub.com%2Fnirholas%2Fintel-mcp) · [Share on LinkedIn](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fintel-mcp) · [Submit to Hacker News](https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fnirholas%2Fintel-mcp&t=intel-mcp%3A%20three.ws%20market%20intelligence%20from%20any%20AI%20agent%3A%20smart-money%20scoring%2C%20wallet%20intel%2C%20signal%20feeds) · [Share on Reddit](https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fintel-mcp&title=intel-mcp%3A%20three.ws%20market%20intelligence%20from%20any%20AI%20agent%3A%20smart-money%20scoring%2C%20wallet%20intel%2C%20signal%20feeds)
+
+## Built for AI agents too
+
+Coding agents and LLM tooling can read this repo directly: [AGENTS.md](./AGENTS.md), [llms.txt](./llms.txt), [llms-full.txt](./llms-full.txt). Point an agent at `https://github.com/nirholas/intel-mcp` and it has the context it needs.
+
+## More from the same author
+
+- [All repositories by nirholas](https://github.com/nirholas/nirholas#readme): the full catalog, grouped by topic
+- [three.ws](https://three.ws): the platform for 3D AI agents with Solana wallets, a skill marketplace and x402 payments
+- Questions or ideas: [open an issue](https://github.com/nirholas/intel-mcp/issues) or [start a discussion](https://github.com/nirholas/intel-mcp/discussions)
+
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=nirholas/intel-mcp)](https://github.com/nirholas/intel-mcp/graphs/contributors)
+
+## Star history
+
+[![Star History Chart](https://api.star-history.com/svg?repos=nirholas/intel-mcp&type=Date)](https://www.star-history.com/#nirholas/intel-mcp&Date)
+
+<!-- /three.ws:growth -->
+
+<!-- three.ws:ecosystem -->
+## Part of three.ws
+
+[three.ws](https://three.ws) is a platform for 3D AI agents with Solana wallets: avatars, a skill marketplace, x402 payments and more than seventy MCP servers. `@three-ws/intel-mcp` is one package from it.
+
+- Documentation site: https://nirholas.github.io/intel-mcp/
+- npm: https://www.npmjs.com/package/@three-ws/intel-mcp
+- Canonical source: https://github.com/nirholas/three.ws (this repository is a generated mirror of `packages/intel-mcp`)
+- Agent-readable summary: [llms.txt](./llms.txt) and [AGENTS.md](./AGENTS.md)
+- Issues and ideas: https://github.com/nirholas/intel-mcp/issues
+<!-- /three.ws:ecosystem -->
